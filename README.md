@@ -1,6 +1,6 @@
 # EPIC Scanner — Offline Android Voter EPIC Verification System
 
-**Install Latest Release APK (`v1.2.2`):** Download [EPICScanner-1.2.2.apk](https://github.com/itripathiharsh/epic-scanner/releases/latest/download/EPICScanner-1.2.2.apk) (or visit the [Releases](https://github.com/itripathiharsh/epic-scanner/releases) page) and install on Android 8.0 (API 26)+.
+**Install Latest Release APK (`v1.2.3`):** Download [EPICScanner-1.2.3.apk](https://github.com/itripathiharsh/epic-scanner/releases/latest/download/EPICScanner-1.2.3.apk) (or visit the [Releases](https://github.com/itripathiharsh/epic-scanner/releases) page) and install on Android 8.0 (API 26)+.
 
 **EPIC Scanner** is a production-quality, offline-first Android application built with Kotlin, Jetpack Compose, CameraX, PDFBox-Android, on-device Google ML Kit Text Recognition, and bundled + multi-region SQLite databases.
 
@@ -21,7 +21,7 @@
 EPICScanner/
 ├── android/                         # Complete Android Studio / Gradle project
 │   ├── app/src/main/
-│   │   ├── AndroidManifest.xml      # CAMERA permission only; INTERNET removed
+│   │   ├── AndroidManifest.xml      # CAMERA + update check/install permissions (zero OCR/DB network calls)
 │   │   ├── assets/databases/
 │   │   │   └── epic_records.db      # Read-only indexed SQLite asset (18,748 rows)
 │   │   └── java/com/epicscanner/offline/

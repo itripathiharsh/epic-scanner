@@ -6,6 +6,8 @@ import android.graphics.BitmapFactory
 import android.graphics.Canvas
 import android.graphics.Color
 import android.graphics.Paint
+import android.graphics.pdf.PdfRenderer
+import android.os.ParcelFileDescriptor
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertTextContains
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
@@ -16,7 +18,12 @@ import androidx.compose.ui.test.performTextReplacement
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import com.epicscanner.offline.data.db.EpicDatabaseHelper
+import com.epicscanner.offline.data.model.EpicRecord
 import com.epicscanner.offline.data.model.IntegrityStatus
+import com.epicscanner.offline.data.model.MatchStatus
+import com.epicscanner.offline.data.model.UnmatchedRecord
+import com.epicscanner.offline.data.sheets.PdfReportMeta
+import com.epicscanner.offline.data.sheets.SheetPdfExporter
 import com.epicscanner.offline.domain.ocr.CameraOcrAnalyzer
 import com.epicscanner.offline.domain.ocr.OcrFrameAnalysis
 import kotlinx.coroutines.runBlocking
@@ -26,6 +33,8 @@ import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
+import java.io.File
+import java.io.FileOutputStream
 
 @RunWith(AndroidJUnit4::class)
 class EpicUiAndOfflineInstrumentationTest {
@@ -151,8 +160,12 @@ class EpicUiAndOfflineInstrumentationTest {
         composeRule.onNodeWithTag("btn_view_unmatched_sheet").performScrollTo().performClick()
         composeRule.onNodeWithTag("unmatched_row_XBL0000000").assertIsDisplayed()
 
-        // Switch to Processing Sheet tab, test Part Number filter (#302) + Matched (Green) filter!
+        // Switch to Processing Sheet tab, confirm KPI dashboard summary + compact filters + PDF export
         composeRule.onNodeWithTag("tab_processing_sheet").performClick()
+        composeRule.onNodeWithTag("kpi_total").assertIsDisplayed()
+        composeRule.onNodeWithTag("dashboard_matched_progress").assertIsDisplayed()
+        composeRule.onNodeWithTag("kpi_remaining").assertIsDisplayed()
+        composeRule.onNodeWithTag("kpi_unmatched").assertIsDisplayed()
         composeRule.onNodeWithTag("chip_filter_part").performClick()
         composeRule.onNodeWithTag("part_search_input").performTextReplacement("302")
         composeRule.onNodeWithTag("part_option_302").performClick()
@@ -168,6 +181,7 @@ class EpicUiAndOfflineInstrumentationTest {
         composeRule.onNodeWithTag("chip_filter_pending").assertIsDisplayed()
         composeRule.onNodeWithTag("btn_import_pdf").assertIsDisplayed()
         composeRule.onNodeWithTag("btn_import_csv").assertIsDisplayed()
+        composeRule.onNodeWithTag("btn_export_pdf").assertIsDisplayed()
         composeRule.onNodeWithTag("btn_export_csv").assertIsDisplayed()
         composeRule.onNodeWithTag("dashboard_back").performClick()
 
@@ -176,5 +190,72 @@ class EpicUiAndOfflineInstrumentationTest {
         composeRule.onNodeWithTag("btn_verify_integrity").performScrollTo().assertIsDisplayed()
         composeRule.onNodeWithTag("btn_check_updates").performScrollTo().assertIsDisplayed()
         composeRule.onNodeWithTag("settings_update_url_input").performScrollTo().assertIsDisplayed()
+    }
+
+    @Test
+    fun sheetPdfExporterGeneratesValidMultiPagePdf() {
+        val context = InstrumentationRegistry.getInstrumentation().targetContext
+        val records = (1..45).map { idx ->
+            EpicRecord(
+                id = idx,
+                serialNumber = idx,
+                partNumber = 300 + (idx % 5),
+                epicNumber = "XBL%07d".format(1000000 + idx),
+                epicNormalized = "XBL%07d".format(1000000 + idx),
+                sourcePage = (idx / 20) + 1,
+                voterName = "Test Voter $idx",
+                matchStatus = if (idx % 2 == 0) MatchStatus.MATCHED else MatchStatus.PENDING,
+            )
+        }
+        val meta = PdfReportMeta(
+            sheetName = "Test Region",
+            filterDescription = "Processing Sheet • All Statuses",
+            totalInSheet = 45,
+            matchedInSheet = 22,
+            remainingInSheet = 23,
+            unmatchedInLog = 5,
+            exportedAtLabel = "04 Dec 2026, 22:55",
+        )
+
+        val sheetPdf = File(context.cacheDir, "test_processing_export.pdf")
+        FileOutputStream(sheetPdf).use { out ->
+            SheetPdfExporter.writeProcessingSheetPdf(out, meta, records)
+        }
+        assertTrue(sheetPdf.exists() && sheetPdf.length() > 1000L)
+        assertEquals("%PDF-", sheetPdf.inputStream().bufferedReader().use { it.readText().take(5) })
+
+        ParcelFileDescriptor.open(sheetPdf, ParcelFileDescriptor.MODE_READ_ONLY).use { pfd ->
+            PdfRenderer(pfd).use { renderer ->
+                assertEquals(2, renderer.pageCount)
+            }
+        }
+
+        val unmatched = (1..5).map { idx ->
+            UnmatchedRecord(
+                id = idx.toLong(),
+                parentSheetId = 1L,
+                epicNumber = "XBL900000$idx",
+                epicNormalized = "XBL900000$idx",
+                serialNumber = 900 + idx,
+                partNumber = 305,
+                reason = "Not found in sheet",
+                capturedVia = "OCR",
+                recordedAtMs = 1L,
+            )
+        }
+        val unmatchedPdf = File(context.cacheDir, "test_unmatched_export.pdf")
+        FileOutputStream(unmatchedPdf).use { out ->
+            SheetPdfExporter.writeUnmatchedSheetPdf(out, meta, unmatched)
+        }
+        assertTrue(unmatchedPdf.exists() && unmatchedPdf.length() > 500L)
+        assertEquals("%PDF-", unmatchedPdf.inputStream().bufferedReader().use { it.readText().take(5) })
+
+        ParcelFileDescriptor.open(unmatchedPdf, ParcelFileDescriptor.MODE_READ_ONLY).use { pfd ->
+            PdfRenderer(pfd).use { renderer ->
+                assertEquals(1, renderer.pageCount)
+            }
+        }
+        sheetPdf.delete()
+        unmatchedPdf.delete()
     }
 }

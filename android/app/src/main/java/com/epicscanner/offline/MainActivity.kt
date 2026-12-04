@@ -67,6 +67,7 @@ class MainActivity : ComponentActivity() {
             val scope = rememberCoroutineScope()
 
             var pendingExportCsvContent by remember { mutableStateOf<String?>(null) }
+            var pendingPdfExportTab by remember { mutableStateOf<DashboardTab?>(null) }
 
             val pdfPickerLauncher = rememberLauncherForActivityResult(
                 contract = ActivityResultContracts.OpenDocument(),
@@ -104,6 +105,24 @@ class MainActivity : ComponentActivity() {
                     scope.launch(Dispatchers.IO) {
                         context.contentResolver.openOutputStream(uri)?.bufferedWriter(Charsets.UTF_8)?.use {
                             it.write(csvPayload)
+                        }
+                    }
+                }
+            }
+
+            val createExportPdfLauncher = rememberLauncherForActivityResult(
+                contract = ActivityResultContracts.CreateDocument("application/pdf"),
+            ) { uri: Uri? ->
+                val exportTab = pendingPdfExportTab
+                pendingPdfExportTab = null
+                if (uri != null && exportTab != null) {
+                    scope.launch {
+                        runCatching {
+                            withContext(Dispatchers.IO) {
+                                context.contentResolver.openOutputStream(uri)?.use { out ->
+                                    viewModel.writeDashboardPdfExport(out, exportTab)
+                                } ?: error("Unable to open output file")
+                            }
                         }
                     }
                 }
@@ -155,6 +174,10 @@ class MainActivity : ComponentActivity() {
                             createExportCsvLauncher.launch(name)
                         }
                     },
+                    onExportPdfClick = { tab ->
+                        pendingPdfExportTab = tab
+                        createExportPdfLauncher.launch(viewModel.getSuggestedPdfFilename(tab))
+                    },
                     onShareCsvClick = { tab ->
                         scope.launch {
                             val (name, csv) = if (tab == DashboardTab.PROCESSING_SHEET) {
@@ -162,7 +185,17 @@ class MainActivity : ComponentActivity() {
                             } else {
                                 viewModel.generateUnmatchedSheetCsvExport()
                             }
-                            shareCsvViaFileProvider(context, name, csv)
+                            shareFileViaFileProvider(context, name, "text/csv") { it.writeText(csv, Charsets.UTF_8) }
+                        }
+                    },
+                    onSharePdfClick = { tab ->
+                        scope.launch {
+                            val name = viewModel.getSuggestedPdfFilename(tab)
+                            shareFileViaFileProvider(context, name, "application/pdf") { file ->
+                                file.outputStream().use { out ->
+                                    viewModel.writeDashboardPdfExport(out, tab)
+                                }
+                            }
                         }
                     },
                     onSettingsClick = viewModel::openSettings,
@@ -252,20 +285,25 @@ private fun queryDisplayFilename(context: Context, uri: Uri, fallback: String): 
     return uri.lastPathSegment?.substringAfterLast('/') ?: fallback
 }
 
-private suspend fun shareCsvViaFileProvider(context: Context, filename: String, csvContent: String) {
+private suspend fun shareFileViaFileProvider(
+    context: Context,
+    filename: String,
+    mimeType: String,
+    writer: suspend (File) -> Unit,
+) {
     val file = withContext(Dispatchers.IO) {
         val dir = File(context.cacheDir, "exports").apply { if (!exists()) mkdirs() }
         val out = File(dir, filename)
-        out.writeText(csvContent, Charsets.UTF_8)
+        writer(out)
         out
     }
     val uri = FileProvider.getUriForFile(context, "${context.packageName}.fileprovider", file)
     val shareIntent = Intent(Intent.ACTION_SEND).apply {
-        type = "text/csv"
+        type = mimeType
         putExtra(Intent.EXTRA_STREAM, uri)
         addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
     }
-    context.startActivity(Intent.createChooser(shareIntent, "Export CSV Sheet"))
+    context.startActivity(Intent.createChooser(shareIntent, "Export Sheet"))
 }
 
 @Composable
@@ -278,7 +316,9 @@ fun EpicScannerNavHost(
     onImportCsvClick: () -> Unit,
     onExportProcessingCsvClick: () -> Unit,
     onExportUnmatchedCsvClick: () -> Unit,
+    onExportPdfClick: (DashboardTab) -> Unit,
     onShareCsvClick: (DashboardTab) -> Unit,
+    onSharePdfClick: (DashboardTab) -> Unit,
     onSettingsClick: () -> Unit,
     onTorchToggle: (Boolean) -> Unit,
     onLiveOcrUpdate: (com.epicscanner.offline.domain.ocr.OcrFrameAnalysis) -> Unit,
@@ -403,7 +443,9 @@ fun EpicScannerNavHost(
             onImportCsvClick = onImportCsvClick,
             onExportProcessingCsvClick = onExportProcessingCsvClick,
             onExportUnmatchedCsvClick = onExportUnmatchedCsvClick,
+            onExportPdfClick = onExportPdfClick,
             onShareCsvClick = onShareCsvClick,
+            onSharePdfClick = onSharePdfClick,
             onDismissBanner = onDismissDashboardBanner,
             onBackHome = onBackHome,
         )

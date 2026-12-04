@@ -1,10 +1,10 @@
 {
-  "latestVersionCode": 5,
-  "latestVersionName": "1.2.2",
-  "minRequiredVersionCode": 5,
-  "apkUrl": "https://github.com/itripathiharsh/epic-scanner/releases/download/v1.2.2/EPICScanner-1.2.2.apk",
-  "apkSha256": "2cd2ce35826a3144b0e46fce3df072f22830c5c77ea9a551e830eb31ff62bfd6",
-  "apkSizeBytes": 52588881,
-  "releaseNotes": "EPIC Scanner v1.2.2: Dedicated public auto-update feed via epic-scanner GitHub repository, cache-busted HTTPS manifest checks, clear HTTP error diagnostics in Settings, polished Sheet Dashboard with Part/Status filters, and zero-scroll Scan Next button placement.",
+  "latestVersionCode": 6,
+  "latestVersionName": "1.2.3",
+  "minRequiredVersionCode": 6,
+  "apkUrl": "https://github.com/itripathiharsh/epic-scanner/releases/download/v1.2.3/EPICScanner-1.2.3.apk",
+  "apkSha256": "962f195111c2de0bd11fff3bb2723e3a656f7aabd750b465cc64be5f94b6b414",
+  "apkSizeBytes": 52605265,
+  "releaseNotes": "EPIC Scanner v1.2.3: Compact high-density Sheet Dashboard showing Matched, Remaining to Match, and Unmatched KPI tiles & multi-row list view on one screen, plus offline A4 PDF export & Share for Processing and Unmatched sheets.",
   "forceUpdate": true
 }

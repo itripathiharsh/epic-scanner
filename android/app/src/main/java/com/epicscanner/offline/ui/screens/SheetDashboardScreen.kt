@@ -32,6 +32,7 @@ import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Download
 import androidx.compose.material.icons.filled.ExpandMore
 import androidx.compose.material.icons.filled.FilterList
+import androidx.compose.material.icons.filled.PictureAsPdf
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.Share
 import androidx.compose.material.icons.filled.TableView
@@ -109,13 +110,16 @@ fun SheetDashboardScreen(
     onImportCsvClick: () -> Unit,
     onExportProcessingCsvClick: () -> Unit,
     onExportUnmatchedCsvClick: () -> Unit,
+    onExportPdfClick: (DashboardTab) -> Unit,
     onShareCsvClick: (DashboardTab) -> Unit,
+    onSharePdfClick: (DashboardTab) -> Unit,
     onDismissBanner: () -> Unit,
     onBackHome: () -> Unit,
 ) {
     val active = state.activeSheet
     val formatter = NumberFormat.getIntegerInstance(Locale.US)
     var sheetMenuExpanded by remember { mutableStateOf(false) }
+    var shareMenuExpanded by remember { mutableStateOf(false) }
     var showPartPicker by remember { mutableStateOf(false) }
 
     val hasActiveFilters = state.searchQuery.isNotBlank() ||
@@ -154,15 +158,38 @@ fun SheetDashboardScreen(
                     }
                 },
                 actions = {
-                    IconButton(
-                        onClick = { onShareCsvClick(state.selectedTab) },
-                        modifier = Modifier.testTag("btn_dashboard_share_csv"),
-                    ) {
-                        Icon(
-                            imageVector = Icons.Filled.Share,
-                            contentDescription = "Share Active Sheet CSV",
-                            tint = Color.White,
-                        )
+                    Box {
+                        IconButton(
+                            onClick = { shareMenuExpanded = true },
+                            modifier = Modifier.testTag("btn_dashboard_share_csv"),
+                        ) {
+                            Icon(
+                                imageVector = Icons.Filled.Share,
+                                contentDescription = "Share Active Sheet",
+                                tint = Color.White,
+                            )
+                        }
+                        DropdownMenu(
+                            expanded = shareMenuExpanded,
+                            onDismissRequest = { shareMenuExpanded = false },
+                        ) {
+                            DropdownMenuItem(
+                                text = { Text("Share as PDF") },
+                                leadingIcon = { Icon(Icons.Filled.PictureAsPdf, contentDescription = null) },
+                                onClick = {
+                                    shareMenuExpanded = false
+                                    onSharePdfClick(state.selectedTab)
+                                },
+                            )
+                            DropdownMenuItem(
+                                text = { Text("Share as CSV") },
+                                leadingIcon = { Icon(Icons.Filled.TableView, contentDescription = null) },
+                                onClick = {
+                                    shareMenuExpanded = false
+                                    onShareCsvClick(state.selectedTab)
+                                },
+                            )
+                        }
                     }
                 },
                 colors = TopAppBarDefaults.topAppBarColors(containerColor = EpicColors.NavyPrimary),
@@ -175,7 +202,7 @@ fun SheetDashboardScreen(
                 .fillMaxSize()
                 .padding(paddingValues),
         ) {
-            // Segmented Modern Tab Strip
+            // Compact Top Control Panel: Segmented Tabs + Search + Dense Filters
             Surface(
                 color = Color.White,
                 shadowElevation = 2.dp,
@@ -183,19 +210,19 @@ fun SheetDashboardScreen(
                 Column(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .padding(horizontal = 12.dp, vertical = 10.dp),
-                    verticalArrangement = Arrangement.spacedBy(10.dp),
+                        .padding(horizontal = 10.dp, vertical = 6.dp),
+                    verticalArrangement = Arrangement.spacedBy(6.dp),
                 ) {
                     Row(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .clip(RoundedCornerShape(14.dp))
+                            .clip(RoundedCornerShape(12.dp))
                             .background(Color(0xFFE9EFF6))
-                            .padding(4.dp),
+                            .padding(3.dp),
                         horizontalArrangement = Arrangement.spacedBy(4.dp),
                     ) {
                         SegmentedTabButton(
-                            title = "Processing (${active?.let { formatter.format(it.totalRecords) } ?: "0"})",
+                            title = "Sheet (${active?.let { formatter.format(it.totalRecords) } ?: "0"})",
                             selected = state.selectedTab == DashboardTab.PROCESSING_SHEET,
                             accentColor = EpicColors.NavyPrimary,
                             modifier = Modifier
@@ -214,19 +241,20 @@ fun SheetDashboardScreen(
                         )
                     }
 
-                    // Search Bar
+                    // Compact Search Input
                     OutlinedTextField(
                         value = state.searchQuery,
                         onValueChange = onSearchChange,
                         placeholder = {
                             Text(
                                 text = if (state.selectedTab == DashboardTab.PROCESSING_SHEET) {
-                                    "Search Serial #, EPIC, Part #, or Name..."
+                                    "Search Sr, EPIC, Part, Name..."
                                 } else {
-                                    "Search unmatched EPIC, Serial #, or reason..."
+                                    "Search unmatched EPIC, Sr, reason..."
                                 },
                                 maxLines = 1,
                                 overflow = TextOverflow.Ellipsis,
+                                fontSize = 13.sp,
                             )
                         },
                         leadingIcon = {
@@ -234,17 +262,19 @@ fun SheetDashboardScreen(
                                 Icons.Filled.Search,
                                 contentDescription = null,
                                 tint = EpicColors.NavyPrimary,
+                                modifier = Modifier.size(18.dp),
                             )
                         },
                         trailingIcon = {
                             if (state.searchQuery.isNotEmpty()) {
                                 IconButton(onClick = { onSearchChange("") }) {
-                                    Icon(Icons.Filled.Clear, contentDescription = "Clear search")
+                                    Icon(Icons.Filled.Clear, contentDescription = "Clear search", modifier = Modifier.size(18.dp))
                                 }
                             }
                         },
                         singleLine = true,
-                        shape = RoundedCornerShape(14.dp),
+                        textStyle = MaterialTheme.typography.bodyMedium,
+                        shape = RoundedCornerShape(12.dp),
                         colors = OutlinedTextFieldDefaults.colors(
                             unfocusedContainerColor = Color(0xFFF8FAFC),
                             focusedContainerColor = Color.White,
@@ -253,38 +283,42 @@ fun SheetDashboardScreen(
                         ),
                         modifier = Modifier
                             .fillMaxWidth()
+                            .heightIn(min = 46.dp)
                             .testTag("dashboard_search_input"),
                     )
 
-                    // Sleek Scrollable Filter Row: Part Number + All + Matched + Not Matched
+                    // Dense Horizontal Filter Chips: Part #, All, Matched, Remaining
                     Row(
                         modifier = Modifier
                             .fillMaxWidth()
                             .horizontalScroll(rememberScrollState()),
-                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        horizontalArrangement = Arrangement.spacedBy(6.dp),
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
                         FilterChip(
                             selected = state.selectedPartNumber != null,
                             onClick = { showPartPicker = true },
-                            modifier = Modifier.testTag("chip_filter_part"),
+                            modifier = Modifier
+                                .height(32.dp)
+                                .testTag("chip_filter_part"),
                             leadingIcon = {
                                 Icon(
                                     Icons.Filled.FilterList,
                                     contentDescription = null,
-                                    modifier = Modifier.size(16.dp),
+                                    modifier = Modifier.size(14.dp),
                                 )
                             },
                             trailingIcon = {
                                 Icon(
                                     Icons.Filled.ExpandMore,
                                     contentDescription = null,
-                                    modifier = Modifier.size(16.dp),
+                                    modifier = Modifier.size(14.dp),
                                 )
                             },
                             label = {
                                 Text(
                                     text = state.selectedPartNumber?.let { "Part #$it" } ?: "Part: All",
+                                    fontSize = 12.sp,
                                     fontWeight = FontWeight.Bold,
                                 )
                             },
@@ -300,30 +334,30 @@ fun SheetDashboardScreen(
                             FilterChip(
                                 selected = state.filter == RecordFilter.ALL,
                                 onClick = { onFilterChange(RecordFilter.ALL) },
-                                modifier = Modifier.testTag("chip_filter_all"),
-                                label = { Text("All", fontWeight = FontWeight.SemiBold) },
+                                modifier = Modifier
+                                    .height(32.dp)
+                                    .testTag("chip_filter_all"),
+                                label = { Text("All", fontSize = 12.sp, fontWeight = FontWeight.SemiBold) },
                             )
                             FilterChip(
                                 selected = state.filter == RecordFilter.MATCHED,
                                 onClick = { onFilterChange(RecordFilter.MATCHED) },
-                                modifier = Modifier.testTag("chip_filter_matched"),
-                                leadingIcon = if (state.filter == RecordFilter.MATCHED) {
-                                    { Icon(Icons.Filled.Check, contentDescription = null, modifier = Modifier.size(16.dp)) }
-                                } else {
-                                    null
-                                },
-                                label = { Text("Matched", fontWeight = FontWeight.SemiBold) },
+                                modifier = Modifier
+                                    .height(32.dp)
+                                    .testTag("chip_filter_matched"),
+                                label = { Text("Matched", fontSize = 12.sp, fontWeight = FontWeight.SemiBold) },
                                 colors = FilterChipDefaults.filterChipColors(
                                     selectedContainerColor = EpicColors.FoundGreenBg,
                                     selectedLabelColor = Color.White,
-                                    selectedLeadingIconColor = Color.White,
                                 ),
                             )
                             FilterChip(
                                 selected = state.filter == RecordFilter.PENDING,
                                 onClick = { onFilterChange(RecordFilter.PENDING) },
-                                modifier = Modifier.testTag("chip_filter_pending"),
-                                label = { Text("Not Matched", fontWeight = FontWeight.SemiBold) },
+                                modifier = Modifier
+                                    .height(32.dp)
+                                    .testTag("chip_filter_pending"),
+                                label = { Text("Remaining", fontSize = 12.sp, fontWeight = FontWeight.SemiBold) },
                                 colors = FilterChipDefaults.filterChipColors(
                                     selectedContainerColor = EpicColors.VerifyAmberBg,
                                     selectedLabelColor = Color.White,
@@ -334,16 +368,19 @@ fun SheetDashboardScreen(
                         if (hasActiveFilters) {
                             TextButton(
                                 onClick = onClearFilters,
-                                modifier = Modifier.testTag("chip_clear_filters"),
+                                contentPadding = PaddingValues(horizontal = 8.dp, vertical = 0.dp),
+                                modifier = Modifier
+                                    .height(32.dp)
+                                    .testTag("chip_clear_filters"),
                             ) {
-                                Text("Reset Filters", fontWeight = FontWeight.Bold)
+                                Text("Reset", fontSize = 12.sp, fontWeight = FontWeight.Bold)
                             }
                         }
                     }
                 }
             }
 
-            // Scrollable Content: Overview Card + Active Sheet Rows / Unmatched Sheet Rows
+            // Scrollable Multi-Row Table + Overview Header
             LazyColumn(
                 modifier = Modifier
                     .fillMaxSize()
@@ -354,8 +391,8 @@ fun SheetDashboardScreen(
                             "dashboard_unmatched_list"
                         },
                     ),
-                contentPadding = PaddingValues(12.dp),
-                verticalArrangement = Arrangement.spacedBy(10.dp),
+                contentPadding = PaddingValues(horizontal = 8.dp, vertical = 6.dp),
+                verticalArrangement = Arrangement.spacedBy(4.dp),
             ) {
                 item(key = "overview_header") {
                     DashboardOverviewCard(
@@ -367,8 +404,24 @@ fun SheetDashboardScreen(
                         onDismissMenu = { sheetMenuExpanded = false },
                         onSwitchSheet = onSwitchSheet,
                         onDeleteSheet = onDeleteSheet,
+                        onKpiAllClick = {
+                            onSelectTab(DashboardTab.PROCESSING_SHEET)
+                            onFilterChange(RecordFilter.ALL)
+                        },
+                        onKpiMatchedClick = {
+                            onSelectTab(DashboardTab.PROCESSING_SHEET)
+                            onFilterChange(RecordFilter.MATCHED)
+                        },
+                        onKpiRemainingClick = {
+                            onSelectTab(DashboardTab.PROCESSING_SHEET)
+                            onFilterChange(RecordFilter.PENDING)
+                        },
+                        onKpiUnmatchedClick = {
+                            onSelectTab(DashboardTab.UNMATCHED_SHEET)
+                        },
                         onImportPdfClick = onImportPdfClick,
                         onImportCsvClick = onImportCsvClick,
+                        onExportPdfClick = { onExportPdfClick(state.selectedTab) },
                         onExportCsvClick = {
                             if (state.selectedTab == DashboardTab.PROCESSING_SHEET) {
                                 onExportProcessingCsvClick()
@@ -381,8 +434,11 @@ fun SheetDashboardScreen(
                 }
 
                 if (state.selectedTab == DashboardTab.PROCESSING_SHEET) {
+                    item(key = "table_col_header") {
+                        CompactTableHeaderRow()
+                    }
                     items(state.processingRecords, key = { "p_${it.id}" }) { record ->
-                        ProcessingSheetRecordCard(
+                        CompactProcessingSheetRow(
                             record = record,
                             onToggleMatch = { onToggleMatchRecord(record) },
                             onMarkUnmatched = { onMarkRecordUnmatched(record) },
@@ -395,9 +451,9 @@ fun SheetDashboardScreen(
                                 modifier = Modifier
                                     .fillMaxWidth()
                                     .padding(vertical = 6.dp),
-                                shape = RoundedCornerShape(12.dp),
+                                shape = RoundedCornerShape(10.dp),
                             ) {
-                                Text("Load More Records (${state.processingRecords.size} shown)")
+                                Text("Load More (${state.processingRecords.size} shown)")
                             }
                         }
                     }
@@ -414,7 +470,7 @@ fun SheetDashboardScreen(
                     }
                 } else {
                     items(state.unmatchedRecords, key = { "u_${it.id}" }) { entry ->
-                        UnmatchedRecordCard(
+                        CompactUnmatchedRow(
                             entry = entry,
                             onDelete = { onDeleteUnmatchedEntry(entry.id) },
                         )
@@ -458,19 +514,19 @@ private fun SegmentedTabButton(
 ) {
     Surface(
         modifier = modifier
-            .height(42.dp)
-            .clip(RoundedCornerShape(10.dp))
+            .height(36.dp)
+            .clip(RoundedCornerShape(9.dp))
             .clickable(onClick = onClick),
         color = if (selected) accentColor else Color.Transparent,
-        shape = RoundedCornerShape(10.dp),
+        shape = RoundedCornerShape(9.dp),
         shadowElevation = if (selected) 2.dp else 0.dp,
     ) {
-        Box(contentAlignment = Alignment.Center, modifier = Modifier.padding(horizontal = 8.dp)) {
+        Box(contentAlignment = Alignment.Center, modifier = Modifier.padding(horizontal = 6.dp)) {
             Text(
                 text = title,
                 color = if (selected) Color.White else EpicColors.TextSecondary,
                 fontWeight = FontWeight.Bold,
-                style = MaterialTheme.typography.bodyMedium,
+                fontSize = 13.sp,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
             )
@@ -488,62 +544,63 @@ private fun DashboardOverviewCard(
     onDismissMenu: () -> Unit,
     onSwitchSheet: (Long) -> Unit,
     onDeleteSheet: (Long) -> Unit,
+    onKpiAllClick: () -> Unit,
+    onKpiMatchedClick: () -> Unit,
+    onKpiRemainingClick: () -> Unit,
+    onKpiUnmatchedClick: () -> Unit,
     onImportPdfClick: () -> Unit,
     onImportCsvClick: () -> Unit,
+    onExportPdfClick: () -> Unit,
     onExportCsvClick: () -> Unit,
     onDismissBanner: () -> Unit,
 ) {
     Card(
         modifier = Modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(18.dp),
+        shape = RoundedCornerShape(14.dp),
         colors = CardDefaults.cardColors(containerColor = Color.White),
         border = BorderStroke(1.dp, EpicColors.BorderLight),
     ) {
         Column(
-            modifier = Modifier.padding(14.dp),
-            verticalArrangement = Arrangement.spacedBy(12.dp),
+            modifier = Modifier.padding(10.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp),
         ) {
-            // Region Switcher Dropdown
+            // Compact Region Selector Row
             Box {
                 Surface(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .clip(RoundedCornerShape(12.dp))
+                        .clip(RoundedCornerShape(10.dp))
                         .clickable(onClick = onExpandMenu)
                         .testTag("btn_sheet_selector"),
                     color = Color(0xFFF3F6FA),
-                    shape = RoundedCornerShape(12.dp),
+                    shape = RoundedCornerShape(10.dp),
                     border = BorderStroke(1.dp, EpicColors.BorderLight),
                 ) {
                     Row(
-                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp),
+                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 7.dp),
                         verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        horizontalArrangement = Arrangement.spacedBy(6.dp),
                     ) {
                         Icon(
                             Icons.Filled.TableView,
                             contentDescription = null,
                             tint = EpicColors.NavyPrimary,
-                            modifier = Modifier.size(20.dp),
+                            modifier = Modifier.size(16.dp),
                         )
-                        Column(modifier = Modifier.weight(1f)) {
-                            Text(
-                                text = "Active Region / PDF Sheet",
-                                style = MaterialTheme.typography.bodySmall,
-                                color = EpicColors.TextSecondary,
-                            )
-                            Text(
-                                text = active?.name ?: "Select Region",
-                                fontWeight = FontWeight.Bold,
-                                color = EpicColors.TextPrimary,
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis,
-                            )
-                        }
+                        Text(
+                            text = active?.name ?: "Select Region Sheet",
+                            fontWeight = FontWeight.Bold,
+                            fontSize = 13.sp,
+                            color = EpicColors.TextPrimary,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                            modifier = Modifier.weight(1f),
+                        )
                         Icon(
                             Icons.Filled.ExpandMore,
                             contentDescription = null,
                             tint = EpicColors.NavyPrimary,
+                            modifier = Modifier.size(18.dp),
                         )
                     }
                 }
@@ -592,9 +649,9 @@ private fun DashboardOverviewCard(
                 }
             }
 
-            // 3 Visual Stat KPI Pills + Rounded Progress Bar
+            // 4 Interactive KPI Tiles: Total | Matched | Remaining | Unmatched
             if (active != null) {
-                val pending = (active.totalRecords - active.matchedCount).coerceAtLeast(0)
+                val remaining = (active.totalRecords - active.matchedCount).coerceAtLeast(0)
                 val ratio = if (active.totalRecords > 0) {
                     (active.matchedCount.toFloat() / active.totalRecords.toFloat()).coerceIn(0f, 1f)
                 } else {
@@ -603,14 +660,17 @@ private fun DashboardOverviewCard(
 
                 Row(
                     modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    horizontalArrangement = Arrangement.spacedBy(6.dp),
                 ) {
                     StatKpiTile(
-                        label = "Total Rows",
+                        label = "Total",
                         value = formatter.format(active.totalRecords),
                         bg = Color(0xFFEAF0F7),
                         fg = EpicColors.NavyDark,
-                        modifier = Modifier.weight(1f),
+                        modifier = Modifier
+                            .weight(1f)
+                            .testTag("kpi_total"),
+                        onClick = onKpiAllClick,
                     )
                     StatKpiTile(
                         label = "Matched",
@@ -620,92 +680,102 @@ private fun DashboardOverviewCard(
                         modifier = Modifier
                             .weight(1f)
                             .testTag("dashboard_matched_progress"),
+                        onClick = onKpiMatchedClick,
                     )
                     StatKpiTile(
-                        label = "Pending",
-                        value = formatter.format(pending),
+                        label = "Remaining",
+                        value = formatter.format(remaining),
                         bg = EpicColors.VerifyAmberSurface,
                         fg = EpicColors.VerifyAmberDark,
-                        modifier = Modifier.weight(1f),
+                        modifier = Modifier
+                            .weight(1f)
+                            .testTag("kpi_remaining"),
+                        onClick = onKpiRemainingClick,
+                    )
+                    StatKpiTile(
+                        label = "Unmatched",
+                        value = formatter.format(active.unmatchedCount),
+                        bg = EpicColors.NotFoundRedSurface,
+                        fg = EpicColors.NotFoundRedDark,
+                        modifier = Modifier
+                            .weight(1f)
+                            .testTag("kpi_unmatched"),
+                        onClick = onKpiUnmatchedClick,
                     )
                 }
 
-                Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                    LinearProgressIndicator(
-                        progress = { ratio },
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .height(8.dp)
-                            .clip(RoundedCornerShape(999.dp)),
-                        color = EpicColors.FoundGreenBg,
-                        trackColor = Color(0xFFE2E8F0),
-                    )
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                    ) {
-                        Text(
-                            text = "${(ratio * 100).toInt()}% Complete • ${state.availablePartNumbers.size} Parts",
-                            style = MaterialTheme.typography.bodySmall,
-                            fontWeight = FontWeight.SemiBold,
-                            color = EpicColors.TextSecondary,
-                        )
-                        Text(
-                            text = "Unmatched Log: ${active.unmatchedCount}",
-                            style = MaterialTheme.typography.bodySmall,
-                            fontWeight = FontWeight.Bold,
-                            color = EpicColors.NotFoundRedDark,
-                        )
-                    }
-                }
+                LinearProgressIndicator(
+                    progress = { ratio },
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(6.dp)
+                        .clip(RoundedCornerShape(999.dp)),
+                    color = EpicColors.FoundGreenBg,
+                    trackColor = Color(0xFFE2E8F0),
+                )
             }
 
-            // Compact Import / Export Bar
+            // 4 Compact Import / Export Actions: + PDF | + CSV | Export PDF | Export CSV
             Row(
                 modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                horizontalArrangement = Arrangement.spacedBy(6.dp),
             ) {
                 OutlinedButton(
                     onClick = onImportPdfClick,
                     modifier = Modifier
                         .weight(1f)
-                        .height(42.dp)
+                        .height(36.dp)
                         .testTag("btn_import_pdf"),
-                    contentPadding = PaddingValues(horizontal = 6.dp),
-                    shape = RoundedCornerShape(10.dp),
+                    contentPadding = PaddingValues(horizontal = 4.dp),
+                    shape = RoundedCornerShape(8.dp),
                 ) {
-                    Icon(Icons.Filled.UploadFile, contentDescription = null, modifier = Modifier.size(16.dp))
-                    Spacer(Modifier.width(4.dp))
-                    Text("Import PDF", fontSize = 12.sp, fontWeight = FontWeight.Bold)
+                    Icon(Icons.Filled.UploadFile, contentDescription = null, modifier = Modifier.size(14.dp))
+                    Spacer(Modifier.width(3.dp))
+                    Text("PDF In", fontSize = 11.sp, fontWeight = FontWeight.Bold, maxLines = 1)
                 }
 
                 OutlinedButton(
                     onClick = onImportCsvClick,
                     modifier = Modifier
                         .weight(1f)
-                        .height(42.dp)
+                        .height(36.dp)
                         .testTag("btn_import_csv"),
-                    contentPadding = PaddingValues(horizontal = 6.dp),
-                    shape = RoundedCornerShape(10.dp),
+                    contentPadding = PaddingValues(horizontal = 4.dp),
+                    shape = RoundedCornerShape(8.dp),
                 ) {
-                    Icon(Icons.Filled.UploadFile, contentDescription = null, modifier = Modifier.size(16.dp))
-                    Spacer(Modifier.width(4.dp))
-                    Text("Import CSV", fontSize = 12.sp, fontWeight = FontWeight.Bold)
+                    Icon(Icons.Filled.UploadFile, contentDescription = null, modifier = Modifier.size(14.dp))
+                    Spacer(Modifier.width(3.dp))
+                    Text("CSV In", fontSize = 11.sp, fontWeight = FontWeight.Bold, maxLines = 1)
+                }
+
+                Button(
+                    onClick = onExportPdfClick,
+                    modifier = Modifier
+                        .weight(1f)
+                        .height(36.dp)
+                        .testTag("btn_export_pdf"),
+                    contentPadding = PaddingValues(horizontal = 4.dp),
+                    shape = RoundedCornerShape(8.dp),
+                    colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF991B1B)),
+                ) {
+                    Icon(Icons.Filled.PictureAsPdf, contentDescription = null, modifier = Modifier.size(14.dp))
+                    Spacer(Modifier.width(3.dp))
+                    Text("PDF Out", fontSize = 11.sp, fontWeight = FontWeight.Bold, maxLines = 1)
                 }
 
                 Button(
                     onClick = onExportCsvClick,
                     modifier = Modifier
                         .weight(1f)
-                        .height(42.dp)
+                        .height(36.dp)
                         .testTag("btn_export_csv"),
-                    contentPadding = PaddingValues(horizontal = 6.dp),
-                    shape = RoundedCornerShape(10.dp),
+                    contentPadding = PaddingValues(horizontal = 4.dp),
+                    shape = RoundedCornerShape(8.dp),
                     colors = ButtonDefaults.buttonColors(containerColor = EpicColors.NavyPrimary),
                 ) {
-                    Icon(Icons.Filled.Download, contentDescription = null, modifier = Modifier.size(16.dp))
-                    Spacer(Modifier.width(4.dp))
-                    Text("Export CSV", fontSize = 12.sp, fontWeight = FontWeight.Bold)
+                    Icon(Icons.Filled.Download, contentDescription = null, modifier = Modifier.size(14.dp))
+                    Spacer(Modifier.width(3.dp))
+                    Text("CSV Out", fontSize = 11.sp, fontWeight = FontWeight.Bold, maxLines = 1)
                 }
             }
 
@@ -713,7 +783,7 @@ private fun DashboardOverviewCard(
                 LinearProgressIndicator(modifier = Modifier.fillMaxWidth())
                 Text(
                     text = state.importProgressMessage,
-                    style = MaterialTheme.typography.bodyMedium,
+                    style = MaterialTheme.typography.bodySmall,
                     color = EpicColors.NavyPrimary,
                     fontWeight = FontWeight.SemiBold,
                 )
@@ -721,21 +791,25 @@ private fun DashboardOverviewCard(
 
             if (!state.statusBanner.isNullOrBlank()) {
                 Surface(
-                    shape = RoundedCornerShape(10.dp),
+                    shape = RoundedCornerShape(8.dp),
                     color = Color(0xFFEAF0F7),
                     modifier = Modifier.fillMaxWidth(),
                 ) {
                     Row(
-                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 8.dp),
+                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 6.dp),
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
                         Text(
                             text = state.statusBanner,
-                            style = MaterialTheme.typography.bodyMedium,
+                            style = MaterialTheme.typography.bodySmall,
                             modifier = Modifier.weight(1f),
                         )
-                        TextButton(onClick = onDismissBanner) {
-                            Text("OK", fontWeight = FontWeight.Bold)
+                        TextButton(
+                            onClick = onDismissBanner,
+                            contentPadding = PaddingValues(horizontal = 6.dp, vertical = 0.dp),
+                            modifier = Modifier.height(28.dp),
+                        ) {
+                            Text("OK", fontSize = 12.sp, fontWeight = FontWeight.Bold)
                         }
                     }
                 }
@@ -751,26 +825,31 @@ private fun StatKpiTile(
     bg: Color,
     fg: Color,
     modifier: Modifier = Modifier,
+    onClick: () -> Unit,
 ) {
     Surface(
-        modifier = modifier,
-        shape = RoundedCornerShape(12.dp),
+        modifier = modifier
+            .clip(RoundedCornerShape(10.dp))
+            .clickable(onClick = onClick),
+        shape = RoundedCornerShape(10.dp),
         color = bg,
     ) {
         Column(
-            modifier = Modifier.padding(vertical = 8.dp, horizontal = 8.dp),
+            modifier = Modifier.padding(vertical = 6.dp, horizontal = 4.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
             Text(
                 text = value,
-                style = MaterialTheme.typography.titleMedium,
+                fontSize = 14.sp,
                 fontWeight = FontWeight.ExtraBold,
                 color = fg,
                 maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
             )
             Text(
                 text = label,
-                style = MaterialTheme.typography.bodySmall,
+                fontSize = 10.sp,
+                fontWeight = FontWeight.SemiBold,
                 color = fg.copy(alpha = 0.85f),
                 maxLines = 1,
             )
@@ -779,101 +858,118 @@ private fun StatKpiTile(
 }
 
 @Composable
-private fun ProcessingSheetRecordCard(
+private fun CompactTableHeaderRow() {
+    Surface(
+        shape = RoundedCornerShape(8.dp),
+        color = Color(0xFFE2E8F0),
+        modifier = Modifier.fillMaxWidth(),
+    ) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 10.dp, vertical = 5.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Text("SR#", fontSize = 11.sp, fontWeight = FontWeight.Bold, color = EpicColors.NavyDark, modifier = Modifier.width(56.dp))
+            Text("EPIC NUMBER", fontSize = 11.sp, fontWeight = FontWeight.Bold, color = EpicColors.NavyDark, modifier = Modifier.weight(1f))
+            Text("PART/PG", fontSize = 11.sp, fontWeight = FontWeight.Bold, color = EpicColors.NavyDark, modifier = Modifier.width(64.dp), textAlign = TextAlign.End)
+            Text("ACT", fontSize = 11.sp, fontWeight = FontWeight.Bold, color = EpicColors.NavyDark, modifier = Modifier.width(68.dp), textAlign = TextAlign.End)
+        }
+    }
+}
+
+/**
+ * Dense multi-row compact item (~42-46dp tall) so 10-15+ records fit on a single screen.
+ */
+@Composable
+private fun CompactProcessingSheetRow(
     record: EpicRecord,
     onToggleMatch: () -> Unit,
     onMarkUnmatched: () -> Unit,
 ) {
     val isMatched = record.matchStatus == MatchStatus.MATCHED
-    Card(
+    Surface(
         modifier = Modifier
             .fillMaxWidth()
             .testTag("sheet_row_${record.serialNumber}"),
-        shape = RoundedCornerShape(14.dp),
-        colors = CardDefaults.cardColors(
-            containerColor = if (isMatched) EpicColors.FoundGreenSurface else Color.White,
-        ),
+        shape = RoundedCornerShape(9.dp),
+        color = if (isMatched) EpicColors.FoundGreenSurface else Color.White,
         border = BorderStroke(
-            width = if (isMatched) 2.dp else 1.dp,
+            width = if (isMatched) 1.5.dp else 0.8.dp,
             color = if (isMatched) EpicColors.FoundGreenBg else EpicColors.BorderLight,
         ),
     ) {
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(horizontal = 12.dp, vertical = 11.dp),
+                .padding(horizontal = 8.dp, vertical = 6.dp),
             verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(10.dp),
+            horizontalArrangement = Arrangement.spacedBy(6.dp),
         ) {
             Surface(
-                shape = RoundedCornerShape(10.dp),
+                shape = RoundedCornerShape(6.dp),
                 color = if (isMatched) EpicColors.FoundGreenBg else Color(0xFFEAF0F7),
+                modifier = Modifier.width(54.dp),
             ) {
-                Column(
-                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
-                    horizontalAlignment = Alignment.CenterHorizontally,
-                ) {
-                    Text(
-                        text = "SR",
-                        fontSize = 10.sp,
-                        fontWeight = FontWeight.Bold,
-                        color = if (isMatched) Color.White.copy(alpha = 0.85f) else EpicColors.TextSecondary,
-                    )
-                    Text(
-                        text = "${record.serialNumber}",
-                        color = if (isMatched) Color.White else EpicColors.NavyDark,
-                        fontWeight = FontWeight.ExtraBold,
-                        style = MaterialTheme.typography.titleMedium,
-                    )
-                }
+                Text(
+                    text = "#${record.serialNumber}",
+                    fontSize = 12.sp,
+                    fontWeight = FontWeight.ExtraBold,
+                    color = if (isMatched) Color.White else EpicColors.NavyDark,
+                    textAlign = TextAlign.Center,
+                    maxLines = 1,
+                    modifier = Modifier.padding(horizontal = 4.dp, vertical = 4.dp),
+                )
             }
 
-            Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+            Column(modifier = Modifier.weight(1f)) {
                 Row(
                     verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                    horizontalArrangement = Arrangement.spacedBy(4.dp),
                 ) {
                     Text(
                         text = record.epicNumber,
                         fontFamily = FontFamily.Monospace,
-                        fontWeight = FontWeight.ExtraBold,
-                        style = MaterialTheme.typography.titleMedium,
+                        fontWeight = FontWeight.Bold,
+                        fontSize = 13.sp,
                         color = if (isMatched) EpicColors.FoundGreenDark else EpicColors.TextPrimary,
+                        maxLines = 1,
                     )
                     if (isMatched) {
-                        Surface(
-                            shape = RoundedCornerShape(6.dp),
-                            color = EpicColors.FoundGreenBg,
-                        ) {
-                            Text(
-                                text = "MATCHED",
-                                fontSize = 10.sp,
-                                fontWeight = FontWeight.ExtraBold,
-                                color = Color.White,
-                                modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp),
-                            )
-                        }
+                        Box(
+                            modifier = Modifier
+                                .size(7.dp)
+                                .clip(CircleShape)
+                                .background(EpicColors.FoundGreenBg),
+                        )
                     }
                 }
-                Text(
-                    text = buildString {
-                        append("Part ${record.partNumber} • Page ${record.sourcePage}")
-                        if (record.voterName.isNotBlank()) {
-                            append(" • ${record.voterName}")
-                        }
-                    },
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = EpicColors.TextSecondary,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                )
+                if (record.voterName.isNotBlank()) {
+                    Text(
+                        text = record.voterName,
+                        fontSize = 11.sp,
+                        color = EpicColors.TextSecondary,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                }
             }
+
+            Text(
+                text = "P${record.partNumber}•${record.sourcePage}",
+                fontSize = 11.sp,
+                fontWeight = FontWeight.Medium,
+                color = EpicColors.TextSecondary,
+                maxLines = 1,
+                textAlign = TextAlign.End,
+                modifier = Modifier.width(62.dp),
+            )
 
             Surface(
                 shape = CircleShape,
                 color = if (isMatched) EpicColors.FoundGreenBg else Color(0xFFECFDF3),
                 modifier = Modifier
-                    .size(40.dp)
+                    .size(30.dp)
                     .clip(CircleShape)
                     .clickable(onClick = onToggleMatch),
             ) {
@@ -882,7 +978,7 @@ private fun ProcessingSheetRecordCard(
                         imageVector = Icons.Filled.Check,
                         contentDescription = if (isMatched) "Unmark Matched" else "Mark Matched",
                         tint = if (isMatched) Color.White else EpicColors.FoundGreenDark,
-                        modifier = Modifier.size(20.dp),
+                        modifier = Modifier.size(16.dp),
                     )
                 }
             }
@@ -891,7 +987,7 @@ private fun ProcessingSheetRecordCard(
                 shape = CircleShape,
                 color = EpicColors.NotFoundRedSurface,
                 modifier = Modifier
-                    .size(40.dp)
+                    .size(30.dp)
                     .clip(CircleShape)
                     .clickable(onClick = onMarkUnmatched),
             ) {
@@ -900,7 +996,7 @@ private fun ProcessingSheetRecordCard(
                         imageVector = Icons.Filled.Close,
                         contentDescription = "Mark Unmatched",
                         tint = EpicColors.NotFoundRedBg,
-                        modifier = Modifier.size(20.dp),
+                        modifier = Modifier.size(16.dp),
                     )
                 }
             }
@@ -909,58 +1005,69 @@ private fun ProcessingSheetRecordCard(
 }
 
 @Composable
-private fun UnmatchedRecordCard(
+private fun CompactUnmatchedRow(
     entry: UnmatchedRecord,
     onDelete: () -> Unit,
 ) {
     val dateStr = remember(entry.recordedAtMs) {
-        SimpleDateFormat("dd MMM HH:mm", Locale.US).format(Date(entry.recordedAtMs))
+        SimpleDateFormat("dd/MM HH:mm", Locale.US).format(Date(entry.recordedAtMs))
     }
-    Card(
+    Surface(
         modifier = Modifier
             .fillMaxWidth()
             .testTag("unmatched_row_${entry.epicNormalized}"),
-        shape = RoundedCornerShape(14.dp),
-        colors = CardDefaults.cardColors(containerColor = EpicColors.NotFoundRedSurface),
-        border = BorderStroke(1.dp, EpicColors.NotFoundRedBg.copy(alpha = 0.45f)),
+        shape = RoundedCornerShape(9.dp),
+        color = EpicColors.NotFoundRedSurface,
+        border = BorderStroke(0.8.dp, EpicColors.NotFoundRedBg.copy(alpha = 0.45f)),
     ) {
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(horizontal = 14.dp, vertical = 12.dp),
+                .padding(horizontal = 10.dp, vertical = 6.dp),
             verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(10.dp),
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
         ) {
-            Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
-                Text(
-                    text = entry.epicNumber,
-                    fontFamily = FontFamily.Monospace,
-                    fontWeight = FontWeight.ExtraBold,
-                    style = MaterialTheme.typography.titleMedium,
-                    color = EpicColors.NotFoundRedDark,
-                )
-                val metaText = buildString {
-                    if (entry.serialNumber != null) append("Sr #${entry.serialNumber} • ")
-                    if (entry.partNumber != null) append("Part ${entry.partNumber} • ")
-                    append("${entry.capturedVia} • $dateStr")
+            Column(modifier = Modifier.weight(1f)) {
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                ) {
+                    Text(
+                        text = entry.epicNumber,
+                        fontFamily = FontFamily.Monospace,
+                        fontWeight = FontWeight.ExtraBold,
+                        fontSize = 13.sp,
+                        color = EpicColors.NotFoundRedDark,
+                    )
+                    Text(
+                        text = buildString {
+                            if (entry.serialNumber != null) append("#${entry.serialNumber} ")
+                            if (entry.partNumber != null) append("P${entry.partNumber} ")
+                            append("(${entry.capturedVia} $dateStr)")
+                        },
+                        fontSize = 11.sp,
+                        color = EpicColors.TextSecondary,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
                 }
                 Text(
-                    text = metaText,
-                    style = MaterialTheme.typography.bodyMedium,
-                    fontWeight = FontWeight.Medium,
-                    color = EpicColors.TextPrimary,
-                )
-                Text(
                     text = entry.reason,
-                    style = MaterialTheme.typography.bodySmall,
-                    color = EpicColors.TextSecondary,
+                    fontSize = 11.sp,
+                    color = EpicColors.TextPrimary,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
                 )
             }
-            IconButton(onClick = onDelete) {
+            IconButton(
+                onClick = onDelete,
+                modifier = Modifier.size(30.dp),
+            ) {
                 Icon(
                     imageVector = Icons.Filled.Delete,
                     contentDescription = "Remove unmatched entry",
                     tint = EpicColors.NotFoundRedDark,
+                    modifier = Modifier.size(16.dp),
                 )
             }
         }
@@ -971,18 +1078,18 @@ private fun UnmatchedRecordCard(
 private fun EmptyStateCard(message: String) {
     Card(
         modifier = Modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(14.dp),
+        shape = RoundedCornerShape(12.dp),
         colors = CardDefaults.cardColors(containerColor = Color.White),
         border = BorderStroke(1.dp, EpicColors.BorderLight),
     ) {
         Text(
             text = message,
-            style = MaterialTheme.typography.bodyLarge,
+            style = MaterialTheme.typography.bodyMedium,
             color = EpicColors.TextSecondary,
             textAlign = TextAlign.Center,
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(28.dp),
+                .padding(20.dp),
         )
     }
 }

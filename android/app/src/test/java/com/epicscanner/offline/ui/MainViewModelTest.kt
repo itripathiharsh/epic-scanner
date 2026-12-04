@@ -345,4 +345,27 @@ class MainViewModelTest {
         vm.openDashboard()
         assertEquals(AppScreen.DASHBOARD, vm.uiState.value.currentScreen)
     }
+
+    @Test
+    fun dashboardPdfFilenamesAndFiltersUpdateState() = runTest {
+        val vm = MainViewModel(FakeEpicRepository())
+        advanceUntilIdle()
+
+        vm.openDashboard()
+        advanceUntilIdle()
+
+        assertEquals("Test_Region_sheet.pdf", vm.getSuggestedPdfFilename(DashboardTab.PROCESSING_SHEET))
+        assertEquals("Test_Region_unmatched.pdf", vm.getSuggestedPdfFilename(DashboardTab.UNMATCHED_SHEET))
+
+        vm.updateDashboardPartNumber(302)
+        vm.updateDashboardFilter(RecordFilter.PENDING)
+        advanceUntilIdle()
+        assertEquals(302, vm.uiState.value.dashboard.selectedPartNumber)
+        assertEquals(RecordFilter.PENDING, vm.uiState.value.dashboard.filter)
+
+        vm.clearDashboardFilters()
+        advanceUntilIdle()
+        assertEquals(null, vm.uiState.value.dashboard.selectedPartNumber)
+        assertEquals(RecordFilter.ALL, vm.uiState.value.dashboard.filter)
+    }
 }

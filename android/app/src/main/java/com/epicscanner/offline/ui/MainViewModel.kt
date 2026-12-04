@@ -17,20 +17,25 @@ import com.epicscanner.offline.data.model.RegionSheetSummary
 import com.epicscanner.offline.data.model.SearchOutcome
 import com.epicscanner.offline.data.model.SheetType
 import com.epicscanner.offline.data.model.UnmatchedRecord
+import com.epicscanner.offline.data.sheets.PdfExportFormatter
 import com.epicscanner.offline.data.sheets.RegionPdfImporter
 import com.epicscanner.offline.data.sheets.SheetCsvCodec
+import com.epicscanner.offline.data.sheets.SheetPdfExporter
 import com.epicscanner.offline.data.update.AppUpdateManager
 import com.epicscanner.offline.data.update.UpdateDownloadPhase
 import com.epicscanner.offline.data.update.UpdateGateState
 import com.epicscanner.offline.domain.ocr.EpicValidator
 import com.epicscanner.offline.domain.ocr.OcrCandidate
 import com.epicscanner.offline.domain.ocr.OcrFrameAnalysis
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import java.io.File
+import java.io.OutputStream
 
 enum class AppScreen {
     HOME,
@@ -937,6 +942,102 @@ class MainViewModel(
         val csv = SheetCsvCodec.exportUnmatchedSheetCsv(sheetName, unmatched)
         val safeBase = sheetName.replace(Regex("[^A-Za-z0-9._-]"), "_")
         return "${safeBase}_unmatched.csv" to csv
+    }
+
+    fun getSuggestedPdfFilename(tab: DashboardTab): String {
+        val active = _uiState.value.dashboard.activeSheet
+        val sheetName = active?.name ?: "epic_sheet"
+        return PdfExportFormatter.suggestedFilename(
+            sheetName = sheetName,
+            isUnmatched = tab == DashboardTab.UNMATCHED_SHEET,
+            extension = "pdf",
+        )
+    }
+
+    suspend fun writeDashboardPdfExport(
+        output: OutputStream,
+        tab: DashboardTab,
+    ) = withContext(Dispatchers.IO) {
+        val dash = _uiState.value.dashboard
+        val active = dash.activeSheet
+        val sheetId = active?.id ?: repository.getActiveSheetId()
+        val isUnmatched = tab == DashboardTab.UNMATCHED_SHEET
+        val filterDesc = PdfExportFormatter.buildFilterDescription(
+            filter = dash.filter,
+            partNumber = dash.selectedPartNumber,
+            searchQuery = dash.searchQuery,
+            isUnmatchedTab = isUnmatched,
+        )
+        val meta = SheetPdfExporter.buildMeta(active, filterDesc)
+
+        _uiState.update {
+            it.copy(
+                dashboard = it.dashboard.copy(
+                    importProgressMessage = "Generating PDF export...",
+                ),
+            )
+        }
+
+        try {
+            if (isUnmatched) {
+                val rawUnmatched = repository.queryUnmatchedRecords(sheetId, dash.searchQuery)
+                val unmatched = if (dash.selectedPartNumber != null) {
+                    rawUnmatched.filter { it.partNumber == dash.selectedPartNumber }
+                } else {
+                    rawUnmatched
+                }
+                SheetPdfExporter.writeUnmatchedSheetPdf(output, meta, unmatched) { p, tot ->
+                    if (p == 1 || p % 5 == 0 || p == tot) {
+                        _uiState.update { state ->
+                            state.copy(
+                                dashboard = state.dashboard.copy(
+                                    importProgressMessage = "Writing PDF page $p of $tot...",
+                                ),
+                            )
+                        }
+                    }
+                }
+            } else {
+                val filteredRecords = repository.querySheetRecords(
+                    sheetId = sheetId,
+                    searchQuery = dash.searchQuery,
+                    filter = dash.filter,
+                    partNumber = dash.selectedPartNumber,
+                    limit = 1_000_000,
+                    offset = 0,
+                )
+                SheetPdfExporter.writeProcessingSheetPdf(output, meta, filteredRecords) { p, tot ->
+                    if (p == 1 || p % 10 == 0 || p == tot) {
+                        _uiState.update { state ->
+                            state.copy(
+                                dashboard = state.dashboard.copy(
+                                    importProgressMessage = "Writing PDF page $p of $tot...",
+                                ),
+                            )
+                        }
+                    }
+                }
+            }
+
+            _uiState.update { state ->
+                state.copy(
+                    dashboard = state.dashboard.copy(
+                        importProgressMessage = null,
+                        statusBanner = "PDF exported ($filterDesc).",
+                    ),
+                )
+            }
+        } catch (t: Throwable) {
+            _uiState.update { state ->
+                state.copy(
+                    dashboard = state.dashboard.copy(
+                        importProgressMessage = null,
+                        statusBanner = "PDF export failed: ${t.message}",
+                    ),
+                )
+            }
+            throw t
+        }
     }
 
     private fun refreshDashboardData(completedSheetCheck: Long? = null) {
