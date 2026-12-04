@@ -1,0 +1,31 @@
+# Python runtime / test caches (D-drive local libs)
+.pylibs/
+.pytest_cache/
+__pycache__/
+*.py[cod]
+
+# Personal voter source PDF, extracted names, and personal card photos (never commit PII)
+data/source_pdf/*.pdf
+data/extracted/
+data/audit/*.csv
+tests/*.jpg
+tests/*.png
+android/app/src/androidTest/assets/*.jpg
+android/app/src/androidTest/assets/*.png
+
+# Signing secrets and keystore files
+*.jks
+*.keystore
+android/signing.properties
+android/local.properties
+
+# Gradle & IDE build artifacts
+android/.gradle/
+android/.kotlin/
+android/.idea/
+android/**/build/
+*.iml
+
+# Redundant oversized debug APK (release APK + manifest are published via Releases/root)
+apk/EPICScanner-debug.apk
+apk/EPICScanner-release.apk

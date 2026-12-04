@@ -1,0 +1,97 @@
+{
+  "source_pdf_filename": "epic_data_1.pdf",
+  "source_pdf_sha256": "774a843aaa21e164944dc2f712cd6efb96ce95daf47c690d271e66810414145a",
+  "total_pdf_pages": 323,
+  "total_records_extracted": 18748,
+  "unique_epic_identifiers": 18744,
+  "total_valid_epic_numbers": 18748,
+  "total_invalid_epic_numbers": 0,
+  "duplicate_epic_identifiers_count": 4,
+  "duplicate_epic_total_rows": 8,
+  "serial_number_min": 1,
+  "serial_number_max": 18748,
+  "missing_serial_numbers_count": 0,
+  "missing_serial_numbers": [],
+  "duplicate_serial_numbers_count": 0,
+  "out_of_order_serial_numbers_count": 0,
+  "non_integer_part_numbers_count": 0,
+  "records_with_missing_core_fields_count": 0,
+  "records_with_received_in_tahsil": 241,
+  "records_with_post_office_received_date": 0,
+  "records_requiring_manual_verification_count": 0,
+  "extraction_errors_by_page": {},
+  "pypdf_cross_check_passed_pages": 323,
+  "epic_prefix_distribution": {
+    "XBL": 18744,
+    "TSO": 1,
+    "UKY": 1,
+    "IXE": 1,
+    "YDG": 1
+  },
+  "duplicate_epics_summary": [
+    {
+      "epic_number": "XBL2756815",
+      "occurrences": 2,
+      "serial_numbers": [
+        3910,
+        4359
+      ],
+      "part_numbers": [
+        "74",
+        "78"
+      ],
+      "source_pages": [
+        68,
+        76
+      ]
+    },
+    {
+      "epic_number": "XBL2764587",
+      "occurrences": 2,
+      "serial_numbers": [
+        1742,
+        1789
+      ],
+      "part_numbers": [
+        "30",
+        "31"
+      ],
+      "source_pages": [
+        31,
+        31
+      ]
+    },
+    {
+      "epic_number": "XBL2880953",
+      "occurrences": 2,
+      "serial_numbers": [
+        9519,
+        13440
+      ],
+      "part_numbers": [
+        "187",
+        "282"
+      ],
+      "source_pages": [
+        165,
+        232
+      ]
+    },
+    {
+      "epic_number": "XBL2885523",
+      "occurrences": 2,
+      "serial_numbers": [
+        13159,
+        13651
+      ],
+      "part_numbers": [
+        "279",
+        "285"
+      ],
+      "source_pages": [
+        227,
+        236
+      ]
+    }
+  ]
+}

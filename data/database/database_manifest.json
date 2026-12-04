@@ -1,0 +1,10 @@
+{
+  "db_filename": "epic_records.db",
+  "db_version": 1,
+  "db_size_bytes": 1073152,
+  "db_file_sha256": "c401884b53e9d4e5bb75a3a477401c4c01ab364a253347795b9878634a405e89",
+  "records_sha256": "24fc125e0c2268744ac572aa793447df637567533b78801a75f792ab2dcb6c50",
+  "total_records": 18748,
+  "android_asset_path": "android\\app\\src\\main\\assets\\databases\\epic_records.db",
+  "android_asset_sha256": "c401884b53e9d4e5bb75a3a477401c4c01ab364a253347795b9878634a405e89"
+}

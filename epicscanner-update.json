@@ -1,0 +1,10 @@
+{
+  "latestVersionCode": 5,
+  "latestVersionName": "1.2.2",
+  "minRequiredVersionCode": 5,
+  "apkUrl": "https://github.com/itripathiharsh/epic-scanner/releases/download/v1.2.2/EPICScanner-1.2.2.apk",
+  "apkSha256": "2cd2ce35826a3144b0e46fce3df072f22830c5c77ea9a551e830eb31ff62bfd6",
+  "apkSizeBytes": 52588881,
+  "releaseNotes": "EPIC Scanner v1.2.2: Dedicated public auto-update feed via epic-scanner GitHub repository, cache-busted HTTPS manifest checks, clear HTTP error diagnostics in Settings, polished Sheet Dashboard with Part/Status filters, and zero-scroll Scan Next button placement.",
+  "forceUpdate": true
+}
