@@ -1,10 +1,10 @@
 {
-  "latestVersionCode": 6,
-  "latestVersionName": "1.2.3",
-  "minRequiredVersionCode": 6,
-  "apkUrl": "https://github.com/itripathiharsh/epic-scanner/releases/download/v1.2.3/EPICScanner-1.2.3.apk",
-  "apkSha256": "962f195111c2de0bd11fff3bb2723e3a656f7aabd750b465cc64be5f94b6b414",
-  "apkSizeBytes": 52605265,
-  "releaseNotes": "EPIC Scanner v1.2.3: Compact high-density Sheet Dashboard showing Matched, Remaining to Match, and Unmatched KPI tiles & multi-row list view on one screen, plus offline A4 PDF export & Share for Processing and Unmatched sheets.",
+  "latestVersionCode": 7,
+  "latestVersionName": "1.2.4",
+  "minRequiredVersionCode": 7,
+  "apkUrl": "https://github.com/itripathiharsh/epic-scanner/releases/download/v1.2.4/EPICScanner-1.2.4.apk",
+  "apkSha256": "fc1141c1a54b0a114fb2bb39e7f7bfee74272c97572e273a6d1f409ea4f6d364",
+  "apkSizeBytes": 52605269,
+  "releaseNotes": "EPIC Scanner v1.2.4: Part-number and search-filtered Sheet Dashboard now dynamically updates the Total, Matched, Remaining, Unmatched KPI cards, progress bar, tab counts, and PDF export header to reflect the selected filter scope instead of overall totals.",
   "forceUpdate": true
 }

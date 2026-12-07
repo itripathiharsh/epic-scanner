@@ -1,6 +1,7 @@
 package com.epicscanner.offline.data.db
 
 import android.os.SystemClock
+import com.epicscanner.offline.data.model.DashboardStats
 import com.epicscanner.offline.data.model.DatabaseMetadata
 import com.epicscanner.offline.data.model.EpicRecord
 import com.epicscanner.offline.data.model.MatchUpdateResult
@@ -34,6 +35,11 @@ interface EpicRepository {
         capturedVia: String,
     )
     suspend fun queryDistinctPartNumbers(sheetId: Long): List<Int>
+    suspend fun querySheetStats(
+        sheetId: Long,
+        searchQuery: String = "",
+        partNumber: Int? = null,
+    ): DashboardStats
     suspend fun querySheetRecords(
         sheetId: Long,
         searchQuery: String = "",
@@ -183,6 +189,14 @@ class SqliteEpicRepository(
         withContext(ioDispatcher) {
             workspaceHelper?.queryDistinctPartNumbers(sheetId).orEmpty()
         }
+
+    override suspend fun querySheetStats(
+        sheetId: Long,
+        searchQuery: String,
+        partNumber: Int?,
+    ): DashboardStats = withContext(ioDispatcher) {
+        workspaceHelper?.querySheetStats(sheetId, searchQuery, partNumber) ?: DashboardStats()
+    }
 
     override suspend fun querySheetRecords(
         sheetId: Long,

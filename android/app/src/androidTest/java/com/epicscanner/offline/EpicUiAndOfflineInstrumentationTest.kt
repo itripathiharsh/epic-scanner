@@ -163,12 +163,28 @@ class EpicUiAndOfflineInstrumentationTest {
         // Switch to Processing Sheet tab, confirm KPI dashboard summary + compact filters + PDF export
         composeRule.onNodeWithTag("tab_processing_sheet").performClick()
         composeRule.onNodeWithTag("kpi_total").assertIsDisplayed()
+        composeRule.onNodeWithTag("kpi_total").assertTextContains("18,748", substring = true)
         composeRule.onNodeWithTag("dashboard_matched_progress").assertIsDisplayed()
         composeRule.onNodeWithTag("kpi_remaining").assertIsDisplayed()
         composeRule.onNodeWithTag("kpi_unmatched").assertIsDisplayed()
         composeRule.onNodeWithTag("chip_filter_part").performClick()
         composeRule.onNodeWithTag("part_search_input").performTextReplacement("302")
         composeRule.onNodeWithTag("part_option_302").performClick()
+        composeRule.waitUntil(timeoutMillis = 5_000) {
+            val scopeReady = runCatching {
+                composeRule.onNodeWithTag("dashboard_kpi_scope_label").assertTextContains("Part #302", substring = true)
+            }.isSuccess
+            val notGlobalTotal = runCatching {
+                composeRule.onNodeWithTag("kpi_total").assertTextContains("18,748", substring = true)
+            }.isFailure
+            val partUnmatchedUpdated = runCatching {
+                composeRule.onNodeWithTag("kpi_unmatched").assertTextContains("0", substring = true)
+            }.isSuccess
+            scopeReady && notGlobalTotal && partUnmatchedUpdated
+        }
+        composeRule.onNodeWithTag("dashboard_kpi_scope_label").assertTextContains("Part #302", substring = true)
+        composeRule.onNodeWithTag("dashboard_matched_progress").assertTextContains("1", substring = true)
+        composeRule.onNodeWithTag("kpi_unmatched").assertTextContains("0", substring = true)
         composeRule.onNodeWithTag("chip_filter_matched").performClick()
         composeRule.waitUntil(timeoutMillis = 5_000) {
             try {
@@ -183,6 +199,15 @@ class EpicUiAndOfflineInstrumentationTest {
         composeRule.onNodeWithTag("btn_import_csv").assertIsDisplayed()
         composeRule.onNodeWithTag("btn_export_pdf").assertIsDisplayed()
         composeRule.onNodeWithTag("btn_export_csv").assertIsDisplayed()
+        composeRule.onNodeWithTag("chip_clear_filters").performClick()
+        composeRule.waitUntil(timeoutMillis = 5_000) {
+            try {
+                composeRule.onNodeWithTag("kpi_total").assertTextContains("18,748", substring = true)
+                true
+            } catch (_: AssertionError) {
+                false
+            }
+        }
         composeRule.onNodeWithTag("dashboard_back").performClick()
 
         // Settings screen

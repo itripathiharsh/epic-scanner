@@ -2,6 +2,7 @@ package com.epicscanner.offline.ui
 
 import android.content.Intent
 import com.epicscanner.offline.data.db.EpicRepository
+import com.epicscanner.offline.data.model.DashboardStats
 import com.epicscanner.offline.data.model.DatabaseMetadata
 import com.epicscanner.offline.data.model.EpicRecord
 import com.epicscanner.offline.data.model.IntegrityStatus
@@ -153,6 +154,27 @@ class MainViewModelTest {
 
         override suspend fun queryDistinctPartNumbers(sheetId: Long): List<Int> =
             records.map { it.partNumber }.distinct().sorted()
+
+        override suspend fun querySheetStats(
+            sheetId: Long,
+            searchQuery: String,
+            partNumber: Int?,
+        ): DashboardStats {
+            val q = searchQuery.trim().uppercase()
+            val scopedRecords = records.filter { r ->
+                (partNumber == null || r.partNumber == partNumber) &&
+                    (q.isEmpty() || r.epicNormalized.contains(q) || r.serialNumber.toString().contains(q) || r.partNumber.toString().contains(q))
+            }
+            val scopedUnmatched = unmatched.filter { u ->
+                (partNumber == null || u.partNumber == partNumber) &&
+                    (q.isEmpty() || u.epicNormalized.contains(q) || u.reason.uppercase().contains(q))
+            }
+            return DashboardStats(
+                totalRecords = scopedRecords.size,
+                matchedCount = scopedRecords.count { it.matchStatus == MatchStatus.MATCHED },
+                unmatchedCount = scopedUnmatched.size,
+            )
+        }
 
         override suspend fun querySheetRecords(
             sheetId: Long,
@@ -354,6 +376,10 @@ class MainViewModelTest {
         vm.openDashboard()
         advanceUntilIdle()
 
+        assertEquals(3, vm.uiState.value.dashboard.displayStats.totalRecords)
+        assertEquals(0, vm.uiState.value.dashboard.displayStats.matchedCount)
+        assertEquals(3, vm.uiState.value.dashboard.displayStats.remainingCount)
+
         assertEquals("Test_Region_sheet.pdf", vm.getSuggestedPdfFilename(DashboardTab.PROCESSING_SHEET))
         assertEquals("Test_Region_unmatched.pdf", vm.getSuggestedPdfFilename(DashboardTab.UNMATCHED_SHEET))
 
@@ -362,10 +388,24 @@ class MainViewModelTest {
         advanceUntilIdle()
         assertEquals(302, vm.uiState.value.dashboard.selectedPartNumber)
         assertEquals(RecordFilter.PENDING, vm.uiState.value.dashboard.filter)
+        assertTrue(vm.uiState.value.dashboard.isScopeFiltered)
+        assertEquals(1, vm.uiState.value.dashboard.displayStats.totalRecords)
+        assertEquals(0, vm.uiState.value.dashboard.displayStats.matchedCount)
+        assertEquals(1, vm.uiState.value.dashboard.displayStats.remainingCount)
+
+        vm.toggleRecordMatchFromDashboard(vm.uiState.value.dashboard.processingRecords.first())
+        advanceUntilIdle()
+        assertEquals(1, vm.uiState.value.dashboard.displayStats.totalRecords)
+        assertEquals(1, vm.uiState.value.dashboard.displayStats.matchedCount)
+        assertEquals(0, vm.uiState.value.dashboard.displayStats.remainingCount)
 
         vm.clearDashboardFilters()
         advanceUntilIdle()
         assertEquals(null, vm.uiState.value.dashboard.selectedPartNumber)
         assertEquals(RecordFilter.ALL, vm.uiState.value.dashboard.filter)
+        assertFalse(vm.uiState.value.dashboard.isScopeFiltered)
+        assertEquals(3, vm.uiState.value.dashboard.displayStats.totalRecords)
+        assertEquals(1, vm.uiState.value.dashboard.displayStats.matchedCount)
+        assertEquals(2, vm.uiState.value.dashboard.displayStats.remainingCount)
     }
 }

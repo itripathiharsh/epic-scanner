@@ -43,6 +43,15 @@ data class RegionSheetSummary(
         get() = totalRecords > 0 && matchedCount >= totalRecords
 }
 
+data class DashboardStats(
+    val totalRecords: Int = 0,
+    val matchedCount: Int = 0,
+    val unmatchedCount: Int = 0,
+) {
+    val remainingCount: Int
+        get() = (totalRecords - matchedCount).coerceAtLeast(0)
+}
+
 data class UnmatchedRecord(
     val id: Long,
     val parentSheetId: Long,

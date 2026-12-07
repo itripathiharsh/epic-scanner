@@ -1,6 +1,9 @@
 package com.epicscanner.offline.data.sheets
 
+import com.epicscanner.offline.data.model.DashboardStats
 import com.epicscanner.offline.data.model.RecordFilter
+import com.epicscanner.offline.data.model.RegionSheetSummary
+import com.epicscanner.offline.data.model.SheetType
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -41,5 +44,25 @@ class SheetPdfExporterTest {
             "Booth_12_unmatched.pdf",
             PdfExportFormatter.suggestedFilename("Booth 12", isUnmatched = true, extension = "pdf"),
         )
+    }
+
+    @Test
+    fun buildMetaUsesScopedStatsWhenProvided() {
+        val overall = RegionSheetSummary(
+            id = 1L,
+            name = "Default Region",
+            sourceFilename = "epic_data_1.pdf",
+            sheetType = SheetType.BUNDLED_PDF,
+            createdAtMs = 1L,
+            totalRecords = 18748,
+            matchedCount = 796,
+            unmatchedCount = 96,
+        )
+        val scoped = DashboardStats(totalRecords = 120, matchedCount = 45, unmatchedCount = 3)
+        val meta = SheetPdfExporter.buildMeta(overall, "Part #1", scopedStats = scoped)
+        assertEquals(120, meta.totalInSheet)
+        assertEquals(45, meta.matchedInSheet)
+        assertEquals(75, meta.remainingInSheet)
+        assertEquals(3, meta.unmatchedInLog)
     }
 }

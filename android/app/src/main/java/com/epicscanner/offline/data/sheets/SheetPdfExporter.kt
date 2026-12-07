@@ -6,6 +6,7 @@ import android.graphics.Paint
 import android.graphics.RectF
 import android.graphics.Typeface
 import android.graphics.pdf.PdfDocument
+import com.epicscanner.offline.data.model.DashboardStats
 import com.epicscanner.offline.data.model.EpicRecord
 import com.epicscanner.offline.data.model.MatchStatus
 import com.epicscanner.offline.data.model.RecordFilter
@@ -143,11 +144,12 @@ object SheetPdfExporter {
     fun buildMeta(
         sheetSummary: RegionSheetSummary?,
         filterDescription: String,
+        scopedStats: DashboardStats? = null,
     ): PdfReportMeta {
-        val total = sheetSummary?.totalRecords ?: 0
-        val matched = sheetSummary?.matchedCount ?: 0
+        val total = scopedStats?.totalRecords ?: sheetSummary?.totalRecords ?: 0
+        val matched = scopedStats?.matchedCount ?: sheetSummary?.matchedCount ?: 0
         val remaining = (total - matched).coerceAtLeast(0)
-        val unmatched = sheetSummary?.unmatchedCount ?: 0
+        val unmatched = scopedStats?.unmatchedCount ?: sheetSummary?.unmatchedCount ?: 0
         val nowLabel = SimpleDateFormat("dd MMM yyyy, HH:mm", Locale.US).format(Date())
         return PdfReportMeta(
             sheetName = sheetSummary?.name ?: "EPIC Sheet",

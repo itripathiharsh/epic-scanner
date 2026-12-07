@@ -8,6 +8,7 @@ import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.viewModelScope
 import com.epicscanner.offline.BuildConfig
 import com.epicscanner.offline.data.db.EpicRepository
+import com.epicscanner.offline.data.model.DashboardStats
 import com.epicscanner.offline.data.model.DatabaseMetadata
 import com.epicscanner.offline.data.model.EpicRecord
 import com.epicscanner.offline.data.model.IntegrityStatus
@@ -28,6 +29,7 @@ import com.epicscanner.offline.domain.ocr.EpicValidator
 import com.epicscanner.offline.domain.ocr.OcrCandidate
 import com.epicscanner.offline.domain.ocr.OcrFrameAnalysis
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -65,6 +67,7 @@ data class DashboardState(
     val availablePartNumbers: List<Int> = emptyList(),
     val processingRecords: List<EpicRecord> = emptyList(),
     val unmatchedRecords: List<UnmatchedRecord> = emptyList(),
+    val scopedStats: DashboardStats = DashboardStats(),
     val currentLimit: Int = PAGE_STEP,
     val hasMoreRecords: Boolean = false,
     val isLoading: Boolean = false,
@@ -73,6 +76,22 @@ data class DashboardState(
 ) {
     val activeSheet: RegionSheetSummary?
         get() = sheets.firstOrNull { it.id == activeSheetId } ?: sheets.firstOrNull()
+
+    val isScopeFiltered: Boolean
+        get() = selectedPartNumber != null || searchQuery.isNotBlank()
+
+    val displayStats: DashboardStats
+        get() = if (isScopeFiltered) {
+            scopedStats
+        } else if (scopedStats.totalRecords > 0 || scopedStats.unmatchedCount > 0) {
+            scopedStats
+        } else {
+            DashboardStats(
+                totalRecords = activeSheet?.totalRecords ?: 0,
+                matchedCount = activeSheet?.matchedCount ?: 0,
+                unmatchedCount = activeSheet?.unmatchedCount ?: 0,
+            )
+        }
 
     companion object {
         const val PAGE_STEP = 200
@@ -133,6 +152,7 @@ class MainViewModel(
         ),
     )
     val uiState: StateFlow<MainUiState> = _uiState.asStateFlow()
+    private var dashboardRefreshJob: Job? = null
 
     init {
         initializeDatabase()
@@ -778,6 +798,7 @@ class MainViewModel(
                         searchQuery = "",
                         filter = RecordFilter.ALL,
                         selectedPartNumber = null,
+                        scopedStats = DashboardStats(),
                         statusBanner = null,
                     ),
                 )
@@ -968,7 +989,12 @@ class MainViewModel(
             searchQuery = dash.searchQuery,
             isUnmatchedTab = isUnmatched,
         )
-        val meta = SheetPdfExporter.buildMeta(active, filterDesc)
+        val scopedStats = repository.querySheetStats(
+            sheetId = sheetId,
+            searchQuery = dash.searchQuery,
+            partNumber = dash.selectedPartNumber,
+        )
+        val meta = SheetPdfExporter.buildMeta(active, filterDesc, scopedStats)
 
         _uiState.update {
             it.copy(
@@ -1041,7 +1067,8 @@ class MainViewModel(
     }
 
     private fun refreshDashboardData(completedSheetCheck: Long? = null) {
-        viewModelScope.launch {
+        dashboardRefreshJob?.cancel()
+        dashboardRefreshJob = viewModelScope.launch {
             val sheets = repository.listSheets()
             val activeId = if (sheets.any { it.id == _uiState.value.dashboard.activeSheetId }) {
                 _uiState.value.dashboard.activeSheetId
@@ -1049,6 +1076,11 @@ class MainViewModel(
                 repository.getActiveSheetId()
             }
             val dash = _uiState.value.dashboard
+            val stats = repository.querySheetStats(
+                sheetId = activeId,
+                searchQuery = dash.searchQuery,
+                partNumber = dash.selectedPartNumber,
+            )
             val fetchedPlusOne = repository.querySheetRecords(
                 sheetId = activeId,
                 searchQuery = dash.searchQuery,
@@ -1078,6 +1110,7 @@ class MainViewModel(
                         availablePartNumbers = partNumbers,
                         processingRecords = pageRecords,
                         unmatchedRecords = unmatched,
+                        scopedStats = stats,
                         hasMoreRecords = hasMore,
                         isLoading = false,
                     ),

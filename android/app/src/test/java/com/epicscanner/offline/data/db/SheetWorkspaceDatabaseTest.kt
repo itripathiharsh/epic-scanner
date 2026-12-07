@@ -72,6 +72,42 @@ class SheetWorkspaceDatabaseTest {
         assertTrue(part302Rows.isNotEmpty())
         assertTrue(part302Rows.all { it.partNumber == 302 })
         assertTrue(part302Rows.any { it.serialNumber == 14529 })
+
+        val part302StatsBefore = repository.querySheetStats(
+            sheetId = sheets.first().id,
+            partNumber = 302,
+        )
+        assertTrue(part302StatsBefore.totalRecords > 0 && part302StatsBefore.totalRecords < 18748)
+        assertEquals(0, part302StatsBefore.matchedCount)
+        assertEquals(part302StatsBefore.totalRecords, part302StatsBefore.remainingCount)
+
+        val targetRow = part302Rows.first { it.serialNumber == 14529 }
+        repository.markRecordsMatched(sheets.first().id, listOf(targetRow.id))
+        repository.logUnmatchedRecord(
+            parentSheetId = sheets.first().id,
+            epicNumber = "XBL9991111",
+            serialNumber = null,
+            partNumber = 302,
+            reason = "Test Part 302 unmatched",
+            capturedVia = "MANUAL",
+        )
+        repository.logUnmatchedRecord(
+            parentSheetId = sheets.first().id,
+            epicNumber = "XBL9992222",
+            serialNumber = null,
+            partNumber = 1,
+            reason = "Test Part 1 unmatched",
+            capturedVia = "MANUAL",
+        )
+
+        val part302StatsAfter = repository.querySheetStats(
+            sheetId = sheets.first().id,
+            partNumber = 302,
+        )
+        assertEquals(part302StatsBefore.totalRecords, part302StatsAfter.totalRecords)
+        assertEquals(1, part302StatsAfter.matchedCount)
+        assertEquals(part302StatsBefore.totalRecords - 1, part302StatsAfter.remainingCount)
+        assertEquals(1, part302StatsAfter.unmatchedCount)
     }
 
     @Test

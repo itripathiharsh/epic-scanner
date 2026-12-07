@@ -117,6 +117,7 @@ fun SheetDashboardScreen(
     onBackHome: () -> Unit,
 ) {
     val active = state.activeSheet
+    val displayStats = state.displayStats
     val formatter = NumberFormat.getIntegerInstance(Locale.US)
     var sheetMenuExpanded by remember { mutableStateOf(false) }
     var shareMenuExpanded by remember { mutableStateOf(false) }
@@ -222,7 +223,7 @@ fun SheetDashboardScreen(
                         horizontalArrangement = Arrangement.spacedBy(4.dp),
                     ) {
                         SegmentedTabButton(
-                            title = "Sheet (${active?.let { formatter.format(it.totalRecords) } ?: "0"})",
+                            title = "Sheet (${formatter.format(displayStats.totalRecords)})",
                             selected = state.selectedTab == DashboardTab.PROCESSING_SHEET,
                             accentColor = EpicColors.NavyPrimary,
                             modifier = Modifier
@@ -231,7 +232,7 @@ fun SheetDashboardScreen(
                             onClick = { onSelectTab(DashboardTab.PROCESSING_SHEET) },
                         )
                         SegmentedTabButton(
-                            title = "Unmatched (${active?.unmatchedCount ?: 0})",
+                            title = "Unmatched (${formatter.format(displayStats.unmatchedCount)})",
                             selected = state.selectedTab == DashboardTab.UNMATCHED_SHEET,
                             accentColor = EpicColors.NotFoundRedBg,
                             modifier = Modifier
@@ -651,11 +652,47 @@ private fun DashboardOverviewCard(
 
             // 4 Interactive KPI Tiles: Total | Matched | Remaining | Unmatched
             if (active != null) {
-                val remaining = (active.totalRecords - active.matchedCount).coerceAtLeast(0)
-                val ratio = if (active.totalRecords > 0) {
-                    (active.matchedCount.toFloat() / active.totalRecords.toFloat()).coerceIn(0f, 1f)
+                val stats = state.displayStats
+                val remaining = stats.remainingCount
+                val ratio = if (stats.totalRecords > 0) {
+                    (stats.matchedCount.toFloat() / stats.totalRecords.toFloat()).coerceIn(0f, 1f)
                 } else {
                     0f
+                }
+                val pctText = String.format(Locale.US, "%.1f%%", ratio * 100f)
+
+                if (state.isScopeFiltered) {
+                    val scopeParts = buildList {
+                        state.selectedPartNumber?.let { add("Part #$it") }
+                        if (state.searchQuery.isNotBlank()) add("\"${state.searchQuery.trim()}\"")
+                    }.joinToString(" • ")
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clip(RoundedCornerShape(8.dp))
+                            .background(Color(0xFFEEF4FB))
+                            .padding(horizontal = 8.dp, vertical = 4.dp),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Text(
+                            text = "Stats for $scopeParts",
+                            fontSize = 11.sp,
+                            fontWeight = FontWeight.Bold,
+                            color = EpicColors.NavyPrimary,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                            modifier = Modifier
+                                .weight(1f)
+                                .testTag("dashboard_kpi_scope_label"),
+                        )
+                        Text(
+                            text = "$pctText matched",
+                            fontSize = 11.sp,
+                            fontWeight = FontWeight.Bold,
+                            color = EpicColors.FoundGreenDark,
+                        )
+                    }
                 }
 
                 Row(
@@ -664,7 +701,7 @@ private fun DashboardOverviewCard(
                 ) {
                     StatKpiTile(
                         label = "Total",
-                        value = formatter.format(active.totalRecords),
+                        value = formatter.format(stats.totalRecords),
                         bg = Color(0xFFEAF0F7),
                         fg = EpicColors.NavyDark,
                         modifier = Modifier
@@ -674,7 +711,7 @@ private fun DashboardOverviewCard(
                     )
                     StatKpiTile(
                         label = "Matched",
-                        value = formatter.format(active.matchedCount),
+                        value = formatter.format(stats.matchedCount),
                         bg = EpicColors.FoundGreenSurface,
                         fg = EpicColors.FoundGreenDark,
                         modifier = Modifier
@@ -694,7 +731,7 @@ private fun DashboardOverviewCard(
                     )
                     StatKpiTile(
                         label = "Unmatched",
-                        value = formatter.format(active.unmatchedCount),
+                        value = formatter.format(stats.unmatchedCount),
                         bg = EpicColors.NotFoundRedSurface,
                         fg = EpicColors.NotFoundRedDark,
                         modifier = Modifier

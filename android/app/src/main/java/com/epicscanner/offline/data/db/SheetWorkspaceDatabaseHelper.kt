@@ -4,6 +4,7 @@ import android.content.ContentValues
 import android.content.Context
 import android.database.sqlite.SQLiteDatabase
 import android.database.sqlite.SQLiteOpenHelper
+import com.epicscanner.offline.data.model.DashboardStats
 import com.epicscanner.offline.data.model.EpicRecord
 import com.epicscanner.offline.data.model.MatchStatus
 import com.epicscanner.offline.data.model.MatchUpdateResult
@@ -372,15 +373,12 @@ class SheetWorkspaceDatabaseHelper(
         return parts
     }
 
-    fun querySheetRecords(
+    private fun buildSheetRecordsWhere(
         sheetId: Long,
         searchQuery: String,
         filter: RecordFilter,
         partNumber: Int?,
-        limit: Int,
-        offset: Int,
-    ): List<EpicRecord> {
-        val db = readableDatabase
+    ): Pair<String, Array<String>> {
         val args = mutableListOf(sheetId.toString())
         val where = StringBuilder("sheet_id = ?")
 
@@ -407,17 +405,108 @@ class SheetWorkspaceDatabaseHelper(
             args.add(like)
         }
 
+        return where.toString() to args.toTypedArray()
+    }
+
+    private fun buildUnmatchedWhere(
+        parentSheetId: Long,
+        searchQuery: String,
+        partNumber: Int?,
+    ): Pair<String, Array<String>> {
+        val args = mutableListOf(parentSheetId.toString())
+        val where = StringBuilder("parent_sheet_id = ?")
+
+        if (partNumber != null) {
+            where.append(" AND part_number = ?")
+            args.add(partNumber.toString())
+        }
+
+        val q = searchQuery.trim()
+        if (q.isNotEmpty()) {
+            val like = "%${q.uppercase()}%"
+            where.append(" AND (epic_normalized LIKE ? OR COALESCE(CAST(serial_number AS TEXT), '') LIKE ? OR UPPER(reason) LIKE ?)")
+            args.add(like)
+            args.add(like)
+            args.add(like)
+        }
+
+        return where.toString() to args.toTypedArray()
+    }
+
+    fun querySheetStats(
+        sheetId: Long,
+        searchQuery: String = "",
+        partNumber: Int? = null,
+    ): DashboardStats {
+        val db = readableDatabase
+        val (whereSql, args) = buildSheetRecordsWhere(
+            sheetId = sheetId,
+            searchQuery = searchQuery,
+            filter = RecordFilter.ALL,
+            partNumber = partNumber,
+        )
+        var total = 0
+        var matched = 0
+        db.rawQuery(
+            """
+            SELECT
+                COUNT(*) AS total_count,
+                COALESCE(SUM(CASE WHEN match_status = 'MATCHED' THEN 1 ELSE 0 END), 0) AS matched_count
+            FROM sheet_records
+            WHERE $whereSql
+            """.trimIndent(),
+            args,
+        ).use { c ->
+            if (c.moveToFirst()) {
+                total = c.getInt(0)
+                matched = c.getInt(1)
+            }
+        }
+
+        val (uWhereSql, uArgs) = buildUnmatchedWhere(
+            parentSheetId = sheetId,
+            searchQuery = searchQuery,
+            partNumber = partNumber,
+        )
+        val unmatched = db.rawQuery(
+            "SELECT COUNT(*) FROM unmatched_records WHERE $uWhereSql",
+            uArgs,
+        ).use { c -> if (c.moveToFirst()) c.getInt(0) else 0 }
+
+        return DashboardStats(
+            totalRecords = total,
+            matchedCount = matched,
+            unmatchedCount = unmatched,
+        )
+    }
+
+    fun querySheetRecords(
+        sheetId: Long,
+        searchQuery: String,
+        filter: RecordFilter,
+        partNumber: Int?,
+        limit: Int,
+        offset: Int,
+    ): List<EpicRecord> {
+        val db = readableDatabase
+        val (whereSql, args) = buildSheetRecordsWhere(
+            sheetId = sheetId,
+            searchQuery = searchQuery,
+            filter = filter,
+            partNumber = partNumber,
+        )
+
         val sql = """
             SELECT id, serial_number, part_number, epic_number, epic_normalized,
                    source_page, voter_name, match_status, matched_at_ms
             FROM sheet_records
-            WHERE $where
+            WHERE $whereSql
             ORDER BY serial_number ASC, id ASC
             LIMIT $limit OFFSET $offset
         """.trimIndent()
 
         val list = mutableListOf<EpicRecord>()
-        db.rawQuery(sql, args.toTypedArray()).use { c ->
+        db.rawQuery(sql, args).use { c ->
             while (c.moveToNext()) {
                 list += c.toEpicRecord()
             }
@@ -428,29 +517,28 @@ class SheetWorkspaceDatabaseHelper(
     fun getAllSheetRecordsForExport(sheetId: Long): List<EpicRecord> =
         querySheetRecords(sheetId, "", RecordFilter.ALL, partNumber = null, limit = 1_000_000, offset = 0)
 
-    fun queryUnmatchedRecords(parentSheetId: Long, searchQuery: String = ""): List<UnmatchedRecord> {
+    fun queryUnmatchedRecords(
+        parentSheetId: Long,
+        searchQuery: String = "",
+        partNumber: Int? = null,
+    ): List<UnmatchedRecord> {
         val db = readableDatabase
-        val args = mutableListOf(parentSheetId.toString())
-        val where = StringBuilder("parent_sheet_id = ?")
-        val q = searchQuery.trim()
-        if (q.isNotEmpty()) {
-            val like = "%${q.uppercase()}%"
-            where.append(" AND (epic_normalized LIKE ? OR COALESCE(CAST(serial_number AS TEXT), '') LIKE ? OR UPPER(reason) LIKE ?)")
-            args.add(like)
-            args.add(like)
-            args.add(like)
-        }
+        val (whereSql, args) = buildUnmatchedWhere(
+            parentSheetId = parentSheetId,
+            searchQuery = searchQuery,
+            partNumber = partNumber,
+        )
 
         val sql = """
             SELECT id, parent_sheet_id, epic_number, epic_normalized,
                    serial_number, part_number, reason, captured_via, recorded_at_ms
             FROM unmatched_records
-            WHERE $where
+            WHERE $whereSql
             ORDER BY recorded_at_ms DESC, id DESC
         """.trimIndent()
 
         val list = mutableListOf<UnmatchedRecord>()
-        db.rawQuery(sql, args.toTypedArray()).use { c ->
+        db.rawQuery(sql, args).use { c ->
             while (c.moveToNext()) {
                 list += UnmatchedRecord(
                     id = c.getLong(0),
